@@ -138,6 +138,36 @@ var urgency = (SystemOneScoreAnswer)response.Answers["urgency"];  // urgency.Sco
 
 See the [Ollama decision guide](https://docs.ollama.com/capabilities/decision) for more details.
 
+#### System One as a Microsoft.Extensions.AI `IDecisionClient` (experimental)
+
+`AsIDecisionClient()` exposes System One models through the experimental Microsoft.Extensions.AI `IDecisionClient` abstraction, so decision code can switch between Ollama and other decision providers. Text contents or JSON state become the System One state, PNG, JPEG and WebP `DataContent` become images, and score probabilities are reported against your level IDs. Inputs Ollama can't represent throw `NotSupportedException` rather than being dropped.
+
+```csharp
+#pragma warning disable MEAI001 // IDecisionClient is experimental
+IDecisionClient decisions = ollama.AsIDecisionClient("nimble");
+
+var definition = DecisionDefinition<TicketDecision>.Create(builder =>
+{
+    builder.Choice(result => result.Label);
+    builder.BinaryProbability(result => result.RefundProbability, "Is the customer requesting a refund?");
+});
+
+var response = await decisions.GetDecisionAsync("Our checkout has returned 500 errors since 9am.", definition);
+TicketDecision decision = response.Result; // decision.Label == TicketLabel.Bug
+
+public sealed record TicketDecision(
+    [Description("Which label fits this ticket?")] TicketLabel Label,
+    double RefundProbability);
+
+public enum TicketLabel
+{
+    [Description("Payments and refunds")] Billing,
+    [Description("Software errors")] Bug,
+}
+```
+
+To work with the raw answers instead, send a `DecisionRequest` and pattern-match each answer, for example `response.GetAnswer("label") is ChoiceDecisionAnswer label`. Questions the model didn't answer come back as `UnansweredDecisionAnswer`.
+
 ## Usage with Microsoft.Extensions.AI
 
 Microsoft built an abstraction library to streamline the usage of different AI providers. This is a really interesting concept if you plan to build apps that might use different providers, like ChatGPT, Claude and local models with Ollama.
@@ -163,6 +193,8 @@ private static IChatClient CreateChatClient(Arguments arguments)
 The `OllamaApiClient` implements both interfaces from Microsoft.Extensions.AI, you just need to cast it accordingly:
  - `IChatClient` for model inference
  - `IEmbeddingGenerator<string, Embedding<float>>` for embedding generation
+
+System One decision models are available as the experimental `IDecisionClient` through `AsIDecisionClient()` (see [above](#system-one-as-a-microsoftextensionsai-idecisionclient-experimental)).
 
 ## Cloud models aka Ollama Turbo
 
