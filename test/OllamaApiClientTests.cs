@@ -1027,6 +1027,51 @@ public class OllamaApiClientTests
 		}
 
 		[Test, NonParallelizable]
+		public async Task Sends_Images_When_Set()
+		{
+			_response = new HttpResponseMessage
+			{
+				StatusCode = HttpStatusCode.OK,
+				Content = new StringContent("""{"model":"clef-flash","answers":{"q":{"type":"noul","noul":0.9}},"usage":{"input_tokens":1,"output_tokens":1}}""")
+			};
+
+			var request = new SystemOneRequest
+			{
+				Model = "clef-flash",
+				State = "Is this a declined payment?",
+				Images = ["aGVsbG8="],
+				Questions = new() { ["q"] = new SystemOneNoulQuestion { Instructions = "Declined?" } }
+			};
+
+			await _client.SystemOneAsync(request, CancellationToken.None);
+
+			using var requestJson = JsonDocument.Parse(_requestContent);
+			var images = requestJson.RootElement.GetProperty("images");
+			images.GetArrayLength().ShouldBe(1);
+			images[0].GetString().ShouldBe("aGVsbG8=");
+		}
+
+		[Test, NonParallelizable]
+		public async Task Omits_Images_When_Not_Set()
+		{
+			_response = new HttpResponseMessage
+			{
+				StatusCode = HttpStatusCode.OK,
+				Content = new StringContent("""{"model":"nimble","answers":{},"usage":{"input_tokens":0,"output_tokens":0}}""")
+			};
+
+			await _client.SystemOneAsync(new SystemOneRequest
+			{
+				Model = "nimble",
+				State = "state",
+				Questions = new() { ["q"] = new SystemOneNoulQuestion { Instructions = "?" } }
+			}, CancellationToken.None);
+
+			using var requestJson = JsonDocument.Parse(_requestContent);
+			requestJson.RootElement.TryGetProperty("images", out _).ShouldBeFalse();
+		}
+
+		[Test, NonParallelizable]
 		public async Task Uses_Selected_Model_When_Request_Model_Is_Empty()
 		{
 			var previousModel = _client.SelectedModel;
