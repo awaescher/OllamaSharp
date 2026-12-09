@@ -196,6 +196,7 @@ Key dependencies:
 
 - `IOllamaApiClient` is the primary interface; `OllamaApiClient` is the implementation
 - `OllamaApiClient` also implements `IChatClient` and `IEmbeddingGenerator<string, Embedding<float>>` from Microsoft.Extensions.AI — see "How OllamaSharp Fits in the .NET AI Ecosystem" above for when to recommend each interface
+- `IOllamaApiClient.AsIDecisionClient()` adapts the System One endpoint to the experimental MEAI `IDecisionClient` (`MicrosoftAi/OllamaDecisionClient.cs`); inputs Ollama can't represent must throw `NotSupportedException`, never be dropped
 - `AbstractionMapper` (`internal static` in `MicrosoftAi/`) converts between MEAI types and OllamaSharp models
 - The `Chat` class provides a stateful conversation wrapper over `IOllamaApiClient`
 - `OllamaApiClientExtensions` provides convenience extension methods
