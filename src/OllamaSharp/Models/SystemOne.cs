@@ -5,7 +5,7 @@ namespace OllamaSharp.Models;
 
 /// <summary>
 /// Answers choice, yes/no and scoring questions about a shared state with a local System One model.
-/// Requires Ollama v0.35.0 or later. Streaming, images, tools and generation controls are not supported.
+/// Requires Ollama v0.35.0 or later. Streaming, tools and generation controls are not supported.
 ///
 /// <see href="https://docs.ollama.com/api/systemone">Ollama API docs</see>
 /// </summary>
@@ -25,6 +25,14 @@ public class SystemOneRequest : OllamaRequest
 	/// </summary>
 	[JsonPropertyName(Application.State)]
 	public object State { get; set; } = null!;
+
+	/// <summary>
+	/// Optional base64-encoded images shared by all questions, for models with vision
+	/// support (such as <c>clef-flash</c>). Audio models take base64-encoded WAV data.
+	/// </summary>
+	[JsonPropertyName(Application.Images)]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public IEnumerable<string>? Images { get; set; }
 
 	/// <summary>
 	/// The named questions about the shared state. Each question is scored separately
