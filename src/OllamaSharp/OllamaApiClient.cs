@@ -334,9 +334,7 @@ public class OllamaApiClient : IOllamaApiClient, IChatClient, IEmbeddingGenerato
 			if (line == null)
 				break;
 
-			var error = JsonSerializer.Deserialize<ErrorResponse?>(line, IncomingJsonSerializerOptions);
-			if (!string.IsNullOrEmpty(error?.Message))
-				throw new ResponseError(error!.Message);
+			ThrowIfErrorLine(line);
 
 			yield return JsonSerializer
 				.Deserialize<TLine?>(
@@ -344,6 +342,18 @@ public class OllamaApiClient : IOllamaApiClient, IChatClient, IEmbeddingGenerato
 					IncomingJsonSerializerOptions
 				);
 		}
+	}
+
+	/// <summary>
+	/// Ollama reports failures after the response headers were sent (e.g. a crashed runner)
+	/// as an <c>{"error": ...}</c> line in the stream. Without this check such a line would
+	/// deserialize into an empty chunk and the stream would end as if it had completed.
+	/// </summary>
+	private void ThrowIfErrorLine(string line)
+	{
+		var error = JsonSerializer.Deserialize<ErrorResponse?>(line, IncomingJsonSerializerOptions);
+		if (!string.IsNullOrEmpty(error?.Message))
+			throw new ResponseError(error!.Message);
 	}
 
 	private async IAsyncEnumerable<GenerateResponseStream?> ProcessStreamedCompletionResponseAsync(HttpResponseMessage response, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -356,6 +366,8 @@ public class OllamaApiClient : IOllamaApiClient, IChatClient, IEmbeddingGenerato
 			var line = await ReadLineAsync(reader, cancellationToken).ConfigureAwait(false);
 			if (line == null)
 				break;
+			ThrowIfErrorLine(line);
+
 			var streamedResponse = JsonSerializer.Deserialize<GenerateResponseStream>(line, IncomingJsonSerializerOptions);
 
 			yield return streamedResponse?.Done ?? false
@@ -374,6 +386,8 @@ public class OllamaApiClient : IOllamaApiClient, IChatClient, IEmbeddingGenerato
 			var line = await ReadLineAsync(reader, cancellationToken).ConfigureAwait(false);
 			if (line == null)
 				break;
+			ThrowIfErrorLine(line);
+
 			var streamedResponse = JsonSerializer.Deserialize<ChatResponseStream>(line, IncomingJsonSerializerOptions);
 
 			yield return streamedResponse?.Done ?? false
