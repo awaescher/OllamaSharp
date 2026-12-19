@@ -297,6 +297,39 @@ public class OllamaApiClientTests
 	/// </summary>
 	public class GenerateMethod : OllamaApiClientTests
 	{
+		/// <summary>
+		/// A runner crash mid-stream is reported by Ollama as an {"error": ...} line after
+		/// regular chunks. It must surface as a <see cref="ResponseError"/> instead of ending the stream silently.
+		/// </summary>
+		[Test, NonParallelizable]
+		public async Task Throws_ResponseError_When_Stream_Contains_Error_Line()
+		{
+			await using var stream = new MemoryStream();
+
+			_response = new HttpResponseMessage
+			{
+				StatusCode = HttpStatusCode.OK,
+				Content = new StreamContent(stream)
+			};
+
+			await using var writer = new StreamWriter(stream, leaveOpen: true);
+			writer.AutoFlush = true;
+			await writer.WriteLineAsync("{\"model\":\"llama3.2\",\"created_at\":\"2025-01-01T00:00:00Z\",\"response\":\"Hel\",\"done\":false}");
+			await writer.WriteLineAsync("{\"error\":\"llama runner process has terminated: exit status 2\"}");
+			stream.Seek(0, SeekOrigin.Begin);
+
+			var received = new StringBuilder();
+
+			var ex = Should.Throw<ResponseError>(async () =>
+			{
+				await foreach (var part in _client.GenerateAsync(new GenerateRequest { Model = "model", Prompt = "Hi" }, CancellationToken.None))
+					received.Append(part?.Response);
+			});
+
+			ex.Message.ShouldContain("llama runner process has terminated");
+			received.ToString().ShouldBe("Hel");
+		}
+
 		[Test, NonParallelizable]
 		public async Task Returns_Streamed_Responses_At_Once()
 		{
@@ -464,6 +497,39 @@ public class OllamaApiClientTests
 	/// </summary>
 	public class ChatMethod : OllamaApiClientTests
 	{
+		/// <summary>
+		/// A runner crash mid-stream is reported by Ollama as an {"error": ...} line after
+		/// regular chunks. It must surface as a <see cref="ResponseError"/> instead of ending the stream silently.
+		/// </summary>
+		[Test, NonParallelizable]
+		public async Task Throws_ResponseError_When_Stream_Contains_Error_Line()
+		{
+			await using var stream = new MemoryStream();
+
+			_response = new HttpResponseMessage
+			{
+				StatusCode = HttpStatusCode.OK,
+				Content = new StreamContent(stream)
+			};
+
+			await using var writer = new StreamWriter(stream, leaveOpen: true);
+			writer.AutoFlush = true;
+			await writer.WriteLineAsync("{\"model\":\"llama3.2\",\"created_at\":\"2025-01-01T00:00:00Z\",\"message\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"done\":false}");
+			await writer.WriteLineAsync("{\"error\":\"llama runner process has terminated: exit status 2\"}");
+			stream.Seek(0, SeekOrigin.Begin);
+
+			var received = new StringBuilder();
+
+			var ex = Should.Throw<ResponseError>(async () =>
+			{
+				await foreach (var part in _client.ChatAsync(new ChatRequest { Model = "model", Messages = [new(ChatRole.User, "Hi")] }, CancellationToken.None))
+					received.Append(part?.Message?.Content);
+			});
+
+			ex.Message.ShouldContain("llama runner process has terminated");
+			received.ToString().ShouldBe("Hel");
+		}
+
 		[Test, NonParallelizable]
 		public async Task Receives_Response_Message_With_Metadata()
 		{
