@@ -1,6 +1,8 @@
+using Moq;
 using NUnit.Framework;
 using OllamaSharp;
 using OllamaSharp.Models.Chat;
+using OllamaSharp.Tools;
 using Shouldly;
 
 namespace Tests;
@@ -98,6 +100,38 @@ public class ChatTests
 			chat.Messages.Last().Role.ShouldBe(ChatRole.Assistant);
 			chat.Messages.Last().ToolCalls.Count().ShouldBe(1);
 			chat.Messages.Last().ToolCalls.ElementAt(0).Function.Name.ShouldBe("get_current_weather");
+		}
+
+		/// <summary>
+		/// Verifies that the requested format is sent again with the tool results, so the answer after a tool call follows it too.
+		/// </summary>
+		[Test]
+		public async Task Sends_Format_With_Tool_Results()
+		{
+			var requests = new List<ChatRequest>();
+			var toolCall = new Message.ToolCall { Function = new Message.Function { Name = "get_current_weather" } };
+			var ollama = new Mock<IOllamaApiClient>();
+			ollama.SetupGet(o => o.SelectedModel).Returns("llama3.2");
+			ollama.Setup(o => o.ChatAsync(It.IsAny<ChatRequest>(), It.IsAny<CancellationToken>()))
+				.Returns((ChatRequest request, CancellationToken _) =>
+				{
+					requests.Add(request);
+					return requests.Count == 1
+						? StreamMessage(new Message { Role = ChatRole.Assistant, Content = "", ToolCalls = [toolCall] })
+						: StreamMessage(CreateMessage(ChatRole.Assistant, "{\"temperature\":72}"));
+				});
+
+			var toolInvoker = new Mock<IToolInvoker>();
+			toolInvoker.Setup(i => i.InvokeAsync(It.IsAny<Message.ToolCall>(), It.IsAny<IEnumerable<object>>(), It.IsAny<CancellationToken>()))
+				.ReturnsAsync((Message.ToolCall call, IEnumerable<object> _, CancellationToken _) => new ToolResult(new Tool(), call, "72F"));
+
+			var chat = new Chat(ollama.Object) { ToolInvoker = toolInvoker.Object };
+			var answer = await chat.SendAsync("How is the weather in LA? Answer in JSON.", [new Tool()], format: "json", cancellationToken: CancellationToken.None).StreamToEndAsync();
+
+			answer.ShouldBe("{\"temperature\":72}");
+			requests.Count.ShouldBe(2);
+			requests[0].Format.ShouldBe("json");
+			requests[1].Format.ShouldBe("json");
 		}
 
 		/// <summary>
@@ -218,6 +252,15 @@ public class ChatTests
 
 	protected static Message CreateMessage(ChatRole role, string content)
 		=> new() { Role = role, Content = content };
+
+	/// <summary>
+	/// Streams a single, final chat response with the given message.
+	/// </summary>
+	protected static async IAsyncEnumerable<ChatResponseStream?> StreamMessage(Message message)
+	{
+		await Task.Yield();
+		yield return new ChatResponseStream { Message = message, Done = true };
+	}
 }
 
 #pragma warning restore CS8602 // Dereference of a possibly null reference.
