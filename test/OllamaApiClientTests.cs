@@ -155,6 +155,30 @@ public class OllamaApiClientTests
 	}
 
 	/// <summary>
+	/// Contains tests for the PushModel method.
+	/// </summary>
+	public class PushModelMethod : OllamaApiClientTests
+	{
+		/// <summary>
+		/// Tests that layers larger than 2 GB (int.MaxValue bytes) can be reported while pushing a model.
+		/// </summary>
+		[Test]
+		public async Task Returns_Total_For_Layers_Larger_Than_2_GB()
+		{
+			_response = new HttpResponseMessage
+			{
+				StatusCode = HttpStatusCode.OK,
+				Content = new StringContent("""{"status":"pushing 6a0746a1ec1a","digest":"sha256:6a0746a1ec1a","total":4661211808}""")
+			};
+
+			var responses = await _client.PushModelAsync("user/model").ToListAsync();
+
+			responses.Count.ShouldBe(1);
+			responses[0].Total.ShouldBe(4661211808L);
+		}
+	}
+
+	/// <summary>
 	/// Contains tests for the CreateModel method.
 	/// </summary>
 	public class CreateModelMethod : OllamaApiClientTests

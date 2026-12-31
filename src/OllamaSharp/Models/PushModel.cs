@@ -52,5 +52,5 @@ public class PushModelResponse
 	/// Gets or sets the total number of bytes to push.
 	/// </summary>
 	[JsonPropertyName(Application.Total)]
-	public int Total { get; set; }
+	public long Total { get; set; }
 }
