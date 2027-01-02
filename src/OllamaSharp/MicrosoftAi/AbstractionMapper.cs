@@ -362,7 +362,7 @@ internal static class AbstractionMapper
 			if (usage is not null)
 				contents.Add(new UsageContent(usage));
 
-			return new ChatResponseUpdate(ToAbstractionRole(done.Message.Role), contents)
+			return new ChatResponseUpdate(ToAbstractionRole(done.Message?.Role), contents)
 			{
 				AdditionalProperties = ParseOllamaChatResponseProps(done),
 				CreatedAt = done.CreatedAt,

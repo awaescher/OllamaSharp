@@ -1097,6 +1097,24 @@ public class AbstractionMapperTests
 	/// </summary>
 	public class ToChatResponseUpdateMethod : AbstractionMapperTests
 	{
+		[Test]
+		public void Preserves_Metadata_When_Done_Frame_Has_No_Message()
+		{
+			var stream = new ChatDoneResponseStream
+			{
+				Done = true,
+				DoneReason = "length",
+				PromptEvalCount = 12,
+				EvalCount = 3
+			};
+
+			var update = AbstractionMapper.ToChatResponseUpdate(stream, "response-1");
+
+			update.Text.ShouldBeEmpty();
+			update.FinishReason.ShouldBe(ChatFinishReason.Length);
+			update.Contents.OfType<UsageContent>().Single().Details.TotalTokenCount.ShouldBe(15);
+		}
+
 		/// <summary>
 		/// Verifies that known properties from a streaming response are mapped correctly.
 		/// </summary>
